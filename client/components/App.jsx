@@ -3,6 +3,7 @@ import logo from "/assets/openai-logomark.svg";
 import EventLog from "./EventLog";
 import SessionControls from "./SessionControls";
 import ToolPanel from "./ToolPanel";
+import SpeechVisualizer from "./SpeechVisualizer";
 
 export default function App() {
   const [isSessionActive, setIsSessionActive] = useState(false);
@@ -10,6 +11,7 @@ export default function App() {
   const [dataChannel, setDataChannel] = useState(null);
   const peerConnection = useRef(null);
   const audioElement = useRef(null);
+  const microphoneStream = useRef(null);
 
   async function startSession() {
     // Get a session token for OpenAI Realtime API
@@ -30,6 +32,7 @@ export default function App() {
       audio: true,
     });
     pc.addTrack(ms.getTracks()[0]);
+    microphoneStream.current = ms; // Store microphone stream for visualizer
 
     // Set up data channel for sending and receiving events
     const dc = pc.createDataChannel("oai-events");
@@ -39,8 +42,8 @@ export default function App() {
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
 
-    const baseUrl = "https://api.openai.com/v1/realtime/calls";
-    const model = "gpt-realtime";
+  const baseUrl = "https://api.openai.com/v1/realtime/calls";
+  const model = "gpt-4o-realtime-preview";
     const sdpResponse = await fetch(`${baseUrl}?model=${model}`, {
       method: "POST",
       body: offer.sdp,
@@ -76,6 +79,7 @@ export default function App() {
     setIsSessionActive(false);
     setDataChannel(null);
     peerConnection.current = null;
+    microphoneStream.current = null;
   }
 
   // Send a message to the model
@@ -150,11 +154,23 @@ export default function App() {
         </div>
       </nav>
       <main className="absolute top-16 left-0 right-0 bottom-0">
-        <section className="absolute top-0 left-0 right-[380px] bottom-0 flex">
-          <section className="absolute top-0 left-0 right-0 bottom-32 px-4 overflow-y-auto">
+        <section className="absolute top-0 left-0 right-[380px] bottom-0 flex flex-col">
+          {/* Speech Visualizer Section */}
+          <section className="flex-shrink-0 h-80 px-4 py-4 border-b border-gray-200">
+            <SpeechVisualizer
+              isSessionActive={isSessionActive}
+              microphoneStream={microphoneStream.current}
+              audioElement={audioElement.current}
+            />
+          </section>
+          
+          {/* Event Log Section */}
+          <section className="flex-1 px-4 overflow-y-auto">
             <EventLog events={events} />
           </section>
-          <section className="absolute h-32 left-0 right-0 bottom-0 p-4">
+          
+          {/* Session Controls Section */}
+          <section className="flex-shrink-0 h-32 p-4">
             <SessionControls
               startSession={startSession}
               stopSession={stopSession}
